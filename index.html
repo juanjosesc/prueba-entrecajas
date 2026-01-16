@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entre Cajas Academy - Sales Wrapped</title>
+    <!-- Tailwind CSS para diseño rápido y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para gráficos potentes -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS para procesar archivos Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .slide {
+            display: none;
+            height: 100%;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .slide.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .progress-bar-container {
+            display: flex;
+            gap: 6px;
+            padding: 20px 24px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+        }
+
+        .progress-segment {
+            height: 3px;
+            background: rgba(255, 255, 255, 0.2);
+            flex-grow: 1;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #fff;
+            width: 0%;
+            transition: width linear;
+        }
+
+        .nav-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 33.33%;
+            z-index: 40;
+            cursor: pointer;
+        }
+
+        .nav-left { left: 0; }
+        .nav-center { left: 33.33%; }
+        .nav-right { left: 66.66%; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 40px;
+        }
+
+        .glow-orange { box-shadow: 0 0 30px rgba(249, 115, 22, 0.2); }
+        
+        .bg-gradient-wrapped {
+            background: linear-gradient(135deg, #f97316 0%, #ec4899 50%, #8b5cf6 100%);
+        }
+
+        .animate-spin-slow {
+            animation: spin 10s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+    <!-- PANTALLA DE CARGA / INICIO -->
+    <div id="upload-screen" class="w-full max-w-md p-10 text-center flex flex-col items-center">
+        <div class="w-24 h-24 bg-orange-500 rounded-[35px] flex items-center justify-center mb-6 rotate-6 shadow-2xl glow-orange">
+            <i data-lucide="trending-up" class="w-12 h-12 text-black"></i>
+        </div>
+        <h1 class="text-4xl font-black tracking-tight mb-2">Sales Wrapped</h1>
+        <p class="text-zinc-400 mb-10 text-sm">Convierte tu Excel de Entre Cajas Academy en una experiencia visual.</p>
+        
+        <div class="w-full space-y-4">
+            <label class="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-zinc-800 rounded-[40px] cursor-pointer hover:border-orange-500 hover:bg-orange-500/5 transition-all group">
+                <i data-lucide="upload" class="mb-2 text-zinc-500 group-hover:text-orange-500"></i>
+                <span class="text-xs font-bold uppercase tracking-widest text-zinc-500 group-hover:text-white">Subir Excel de Ventas</span>
+                <p class="text-[9px] text-zinc-600 mt-4 leading-relaxed uppercase font-black">Monto, Fuente, Influencer, Setter, Closer, Fecha</p>
+                <input type="file" id="excel-input" class="hidden" accept=".xlsx,.xls,.csv" />
+            </label>
+
+            <div class="relative py-4">
+                <div class="absolute inset-0 flex items-center"><span class="w-full border-t border-zinc-800"></span></div>
+                <div class="relative flex justify-center"><span class="bg-black px-4 text-[10px] font-black uppercase text-zinc-600">o</span></div>
+            </div>
+
+            <button onclick="startDemo()" class="w-full py-4 bg-white text-black font-black rounded-3xl hover:scale-105 transition-transform uppercase text-xs tracking-widest flex items-center justify-center gap-2">
+                <i data-lucide="play" class="w-4 h-4 fill-current"></i> Ver Data de Prueba
+            </button>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR DE REPORTES (MOBILE STYLE) -->
+    <div id="report-container" class="hidden relative w-full max-w-md h-[88vh] bg-zinc-950 rounded-[55px] shadow-2xl border border-white/10 overflow-hidden m-4">
+        
+        <!-- Progress Bars -->
+        <div id="progress-container" class="progress-bar-container"></div>
+
+        <!-- Navigation Zones -->
+        <div class="nav-zone nav-left" onclick="prevSlide()"></div>
+        <div class="nav-zone nav-center" onclick="toggleAutoPlay()"></div>
+        <div class="nav-zone nav-right" onclick="nextSlide()"></div>
+
+        <!-- Slides Content -->
+        <div id="slides-wrapper" class="h-full pt-16 pb-12 relative z-10 px-8">
+            <!-- Intro -->
+            <div class="slide flex-col items-center justify-center text-center space-y-6" data-duration="5000">
+                <div class="relative">
+                    <div class="w-44 h-44 rounded-[40px] bg-gradient-to-tr from-orange-500 to-yellow-400 flex items-center justify-center shadow-2xl rotate-3 animate-pulse">
+                        <i data-lucide="target" class="w-20 h-20 text-black"></i>
+                    </div>
+                    <div class="absolute -bottom-4 -right-4 bg-white text-black p-3 rounded-xl -rotate-6 font-black shadow-2xl text-sm">Lanzamiento</div>
+                </div>
+                <div>
+                    <h1 class="text-5xl font-black uppercase leading-none tracking-tighter">Entre Cajas<br/><span class="text-orange-500 italic">Academy</span></h1>
+                    <p class="text-zinc-500 mt-4 text-xs font-bold tracking-widest uppercase">Reporte de Equipo</p>
+                </div>
+            </div>
+
+            <!-- Revenue -->
+            <div class="slide flex-col items-center justify-center text-center space-y-10" data-duration="6000">
+                <div class="bg-green-500/10 p-6 rounded-full border border-green-500/20">
+                    <i data-lucide="dollar-sign" class="w-16 h-16 text-green-400"></i>
+                </div>
+                <div>
+                    <p class="text-[10px] uppercase font-black text-zinc-500 mb-2">Facturación Total</p>
+                    <h2 id="total-revenue" class="text-6xl font-black tracking-tighter">$0.00</h2>
+                </div>
+                <div class="grid grid-cols-2 gap-4 w-full">
+                    <div class="glass-card p-5">
+                        <p class="text-[9px] text-zinc-500 font-black uppercase mb-1">Alumnos</p>
+                        <p id="total-sales" class="text-3xl font-black italic">0</p>
+                    </div>
+                    <div class="glass-card p-5">
+                        <p class="text-[9px] text-zinc-500 font-black uppercase mb-1">Ticket Prom.</p>
+                        <p id="avg-ticket" class="text-3xl font-black italic">$0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sources -->
+            <div class="slide flex-col justify-center space-y-8" data-duration="7000">
+                <div class="text-center">
+                    <h2 class="text-3xl font-black tracking-tighter">Destinos</h2>
+                    <p class="text-zinc-500 text-[10px] font-black uppercase mt-1">¿De dónde fluyó la facturación?</p>
+                </div>
+                <div class="h-48 relative flex items-center justify-center">
+                    <canvas id="sourcesChart"></canvas>
+                </div>
+                <div id="sources-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Partners/Influencers -->
+            <div id="slide-influencers" class="slide flex-col justify-center space-y-6" data-duration="6000">
+                <div class="text-center">
+                    <i data-lucide="award" class="w-12 h-12 text-yellow-500 mx-auto mb-2"></i>
+                    <h2 class="text-3xl font-black tracking-tighter">Top Partners</h2>
+                </div>
+                <div id="influencers-list" class="space-y-3"></div>
+            </div>
+
+            <!-- Setters -->
+            <div id="slide-setters" class="slide flex-col justify-center space-y-6" data-duration="6000">
+                <div class="text-center">
+                    <i data-lucide="phone-call" class="w-12 h-12 text-blue-500 mx-auto mb-2"></i>
+                    <h2 class="text-3xl font-black tracking-tighter">Top Setters</h2>
+                </div>
+                <div id="setters-list" class="space-y-3"></div>
+            </div>
+
+            <!-- Closers -->
+            <div id="slide-closers" class="slide flex-col justify-center space-y-6" data-duration="6000">
+                <div class="text-center">
+                    <i data-lucide="user-check" class="w-12 h-12 text-pink-500 mx-auto mb-2"></i>
+                    <h2 class="text-3xl font-black tracking-tighter">Top Closers</h2>
+                </div>
+                <div id="closers-list" class="space-y-3"></div>
+            </div>
+
+            <!-- Trend -->
+            <div class="slide flex-col items-center justify-center space-y-8" data-duration="6000">
+                <i data-lucide="zap" class="w-12 h-12 text-yellow-400"></i>
+                <div class="text-center"><h2 class="text-3xl font-black italic tracking-tighter">Ritmo de Venta</h2></div>
+                <div class="w-full h-48">
+                    <canvas id="trendChart"></canvas>
+                </div>
+                <div class="glass-card p-4 w-full text-center">
+                    <p id="trend-stat" class="text-sm font-bold"></p>
+                </div>
+            </div>
+
+            <!-- Summary -->
+            <div class="slide flex-col items-center justify-center text-center space-y-6" data-duration="10000">
+                <div class="bg-gradient-wrapped p-8 rounded-[50px] shadow-2xl w-full relative overflow-hidden">
+                    <i data-lucide="briefcase" class="absolute top-0 right-0 p-6 opacity-10 w-24 h-24"></i>
+                    <h3 class="text-[9px] uppercase tracking-[0.4em] font-black mb-8 opacity-70 underline decoration-2">Full Summary</h3>
+                    <div id="final-stats" class="space-y-4 text-left relative z-10"></div>
+                    <div class="pt-6 text-center border-t border-white/20 mt-4">
+                        <p id="final-revenue" class="text-4xl font-black italic tracking-tighter">$0</p>
+                        <p class="text-[9px] uppercase font-black opacity-60">Total Facturado</p>
+                    </div>
+                </div>
+                <button onclick="location.reload()" class="bg-white text-black px-10 py-4 rounded-[30px] font-black uppercase text-xs tracking-widest">Reiniciar</button>
+            </div>
+        </div>
+
+        <!-- Decorative backgrounds -->
+        <div class="absolute top-0 left-0 w-full h-full pointer-events-none opacity-20">
+            <div class="absolute -top-[10%] -left-[10%] w-[80%] h-[80%] bg-orange-600 rounded-full blur-[100px]"></div>
+            <div class="absolute -bottom-[10%] -right-[10%] w-[80%] h-[80%] bg-purple-700 rounded-full blur-[100px]"></div>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar iconos
+        lucide.createIcons();
+
+        let currentSlide = 0;
+        let slides = [];
+        let autoPlayTimer;
+        let reportData = {};
+        let charts = {};
+
+        // Datos DEMO
+        const DEMO_EXCEL_DATA = [
+            { Monto: 500, Fuente: 'Webinar Vivo', Influencer: '@creativa', Setter: 'Juan', Closer: 'Carlos', Fecha: 'Día 1' },
+            { Monto: 1200, Fuente: 'VSL Directo', Influencer: '@creativa', Setter: 'Juan', Closer: 'Ana', Fecha: 'Día 1' },
+            { Monto: 800, Fuente: 'VSL Directo', Influencer: '@manualidades', Setter: 'Maria', Closer: 'Carlos', Fecha: 'Día 2' },
+            { Monto: 2500, Fuente: 'Webinar Vivo', Influencer: '@manualidades', Setter: 'Maria', Closer: 'Ana', Fecha: 'Día 3' },
+            { Monto: 150, Fuente: 'Anuncios', Influencer: null, Setter: 'Pedro', Closer: 'Luis', Fecha: 'Día 3' },
+            { Monto: 3000, Fuente: 'VSL Directo', Influencer: '@regalos', Setter: 'Juan', Closer: 'Carlos', Fecha: 'Día 4' },
+            { Monto: 900, Fuente: 'Webinar Vivo', Influencer: '@regalos', Setter: 'Maria', Closer: 'Ana', Fecha: 'Día 5' },
+        ];
+
+        function startDemo() {
+            processData(DEMO_EXCEL_DATA);
+        }
+
+        document.getElementById('excel-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const bstr = evt.target.result;
+                const wb = XLSX.read(bstr, { type: 'binary' });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const data = XLSX.utils.sheet_to_json(ws);
+                processData(data);
+            };
+            reader.readAsBinaryString(file);
+        });
+
+        function processData(data) {
+            let revenue = 0;
+            const sMap = {}, iMap = {}, setMap = {}, cMap = {}, dMap = {};
+
+            data.forEach(row => {
+                const amt = parseFloat(row.Monto || row.Price || 0);
+                revenue += amt;
+                const src = row.Fuente || row.Source || row.Destino || "Orgánico";
+                const inf = row.Influencer;
+                const set = row.Setter;
+                const cls = row.Closer;
+                const d = row.Fecha || row.Date || "Día X";
+
+                sMap[src] = (sMap[src] || { sales: 0, revenue: 0 });
+                sMap[src].sales++; sMap[src].revenue += amt;
+
+                if(inf) { iMap[inf] = (iMap[inf] || { sales: 0, revenue: 0 }); iMap[inf].sales++; iMap[inf].revenue += amt; }
+                if(set) { setMap[set] = (setMap[set] || { sales: 0, revenue: 0 }); setMap[set].sales++; setMap[set].revenue += amt; }
+                if(cls) { cMap[cls] = (cMap[cls] || { sales: 0, revenue: 0 }); cMap[cls].sales++; cMap[cls].revenue += amt; }
+                dMap[d] = (dMap[d] || 0) + 1;
+            });
+
+            const sortMap = (m) => Object.keys(m).map(k => ({ name: k, sales: m[k].sales, revenue: m[k].revenue })).sort((a,b) => b.revenue - a.revenue).slice(0, 3);
+
+            reportData = {
+                revenue,
+                count: data.length,
+                avg: revenue / data.length,
+                sources: Object.keys(sMap).map((k, i) => ({ name: k, sales: sMap[k].sales, revenue: sMap[k].revenue, color: ['#FF5722', '#2196F3', '#4CAF50', '#E91E63'][i%4] })),
+                influencers: sortMap(iMap),
+                setters: sortMap(setMap),
+                closers: sortMap(cMap),
+                trend: Object.keys(dMap).map(k => ({ day: k, sales: dMap[k] }))
+            };
+
+            initReport();
+        }
+
+        function initReport() {
+            document.getElementById('upload-screen').classList.add('hidden');
+            document.getElementById('report-container').classList.remove('hidden');
+
+            // Llenar datos básicos
+            document.getElementById('total-revenue').innerText = `$${reportData.revenue.toLocaleString()}`;
+            document.getElementById('total-sales').innerText = reportData.count;
+            document.getElementById('avg-ticket').innerText = `$${Math.round(reportData.avg)}`;
+
+            // Llenar listas
+            fillList('sources-list', reportData.sources, true);
+            fillPerformanceList('influencers-list', reportData.influencers, 'text-yellow-500');
+            fillPerformanceList('setters-list', reportData.setters, 'text-blue-500');
+            fillPerformanceList('closers-list', reportData.closers, 'text-pink-500');
+            
+            // Summary final
+            const finalStats = document.getElementById('final-stats');
+            finalStats.innerHTML = `
+                <div class="border-b border-white/10 pb-3 flex justify-between items-end"><p class="text-[9px] uppercase font-black opacity-50">MVP Setter</p><p class="font-black italic text-blue-300">${reportData.setters[0]?.name || "N/A"}</p></div>
+                <div class="border-b border-white/10 pb-3 flex justify-between items-end"><p class="text-[9px] uppercase font-black opacity-50">MVP Closer</p><p class="font-black italic text-pink-300">${reportData.closers[0]?.name || "N/A"}</p></div>
+                <div class="border-b border-white/10 pb-3 flex justify-between items-end"><p class="text-[9px] uppercase font-black opacity-50">MVP Partner</p><p class="font-black italic text-yellow-300">${reportData.influencers[0]?.name || "N/A"}</p></div>
+            `;
+            document.getElementById('final-revenue').innerText = `$${reportData.revenue.toLocaleString()}`;
+            document.getElementById('trend-stat').innerText = `Promedio de ${(reportData.count / (reportData.trend.length || 1)).toFixed(1)} cierres por día.`;
+
+            // Charts
+            initCharts();
+
+            // Init Slides
+            slides = Array.from(document.querySelectorAll('.slide'));
+            createProgressBars();
+            showSlide(0);
+        }
+
+        function fillList(id, data, withColor) {
+            const container = document.getElementById(id);
+            container.innerHTML = data.map(s => `
+                <div class="flex items-center justify-between p-3.5 bg-white/5 rounded-2xl border border-white/5">
+                    <span class="font-black text-xs flex items-center gap-2 uppercase">
+                        ${withColor ? `<div class="w-2 h-2 rounded-full" style="background:${s.color}"></div>` : ''} 
+                        ${s.name}
+                    </span>
+                    <span class="font-black text-sm">$${s.revenue.toLocaleString()}</span>
+                </div>
+            `).join('');
+        }
+
+        function fillPerformanceList(id, data, colorClass) {
+            const container = document.getElementById(id);
+            if (data.length === 0) {
+                container.innerHTML = `<p class="text-center text-zinc-600 font-bold uppercase py-10">Sin data</p>`;
+                return;
+            }
+            container.innerHTML = data.map((item, i) => `
+                <div class="flex items-center gap-4 p-4 rounded-[28px] bg-white/5 border border-white/5 shadow-xl">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center font-black italic ${colorClass} bg-black/40">${i + 1}</div>
+                    <div class="flex-1 overflow-hidden">
+                        <p class="font-black text-sm truncate uppercase tracking-tighter">${item.name}</p>
+                        <p class="text-[9px] text-zinc-500 font-bold">${item.sales} VENTAS</p>
+                    </div>
+                    <div class="text-right"><p class="font-black text-green-400 text-sm">$${item.revenue.toLocaleString()}</p></div>
+                </div>
+            `).join('');
+        }
+
+        function initCharts() {
+            // Sources Pie Chart
+            const ctxS = document.getElementById('sourcesChart').getContext('2d');
+            charts.sources = new Chart(ctxS, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: reportData.sources.map(s => s.revenue),
+                        backgroundColor: reportData.sources.map(s => s.color),
+                        borderWidth: 0
+                    }]
+                },
+                options: { cutout: '75%', plugins: { legend: { display: false } } }
+            });
+
+            // Trend Area Chart
+            const ctxT = document.getElementById('trendChart').getContext('2d');
+            const gradient = ctxT.createLinearGradient(0, 0, 0, 200);
+            gradient.addColorStop(0, 'rgba(234, 179, 8, 0.4)');
+            gradient.addColorStop(1, 'rgba(234, 179, 8, 0)');
+
+            charts.trend = new Chart(ctxT, {
+                type: 'line',
+                data: {
+                    labels: reportData.trend.map(t => t.day),
+                    datasets: [{
+                        data: reportData.trend.map(t => t.sales),
+                        borderColor: '#eab308',
+                        borderWidth: 4,
+                        fill: true,
+                        backgroundColor: gradient,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    plugins: { legend: { display: false } },
+                    scales: { x: { display: false }, y: { display: false } }
+                }
+            });
+        }
+
+        function createProgressBars() {
+            const container = document.getElementById('progress-container');
+            container.innerHTML = slides.map((_, i) => `
+                <div class="progress-segment"><div id="fill-${i}" class="progress-fill"></div></div>
+            `).join('');
+        }
+
+        function showSlide(index) {
+            clearTimeout(autoPlayTimer);
+            slides.forEach(s => s.classList.remove('active'));
+            slides[index].classList.add('active');
+            
+            // Actualizar barras anteriores y siguientes
+            slides.forEach((_, i) => {
+                const fill = document.getElementById(`fill-${i}`);
+                fill.style.transition = 'none';
+                if (i < index) fill.style.width = '100%';
+                else if (i > index) fill.style.width = '0%';
+            });
+
+            currentSlide = index;
+            const duration = parseInt(slides[index].dataset.duration || 5000);
+            
+            const currentFill = document.getElementById(`fill-${index}`);
+            currentFill.style.width = '0%';
+            setTimeout(() => {
+                currentFill.style.transition = `width ${duration}ms linear`;
+                currentFill.style.width = '100%';
+            }, 50);
+
+            autoPlayTimer = setTimeout(() => {
+                nextSlide();
+            }, duration);
+        }
+
+        function nextSlide() {
+            if (currentSlide < slides.length - 1) showSlide(currentSlide + 1);
+            else location.reload();
+        }
+
+        function prevSlide() {
+            if (currentSlide > 0) showSlide(currentSlide - 1);
+        }
+
+        function toggleAutoPlay() {
+            // Un simple toque al centro podría pausar, pero por ahora solo navegación
+        }
+
+    </script>
+</body>
+</html>
